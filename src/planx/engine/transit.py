@@ -395,3 +395,39 @@ def earliest_arrival(
         if not marked:
             break
     return best
+
+
+def walking_transfers(
+    stop_xy: np.ndarray, max_distance: float, speed_m_s: float = 1.3333
+) -> dict[int, list[tuple[int, float]]]:
+    """Stop-to-stop walking transfers within a straight-line radius.
+
+    Uses a uniform grid of ``max_distance`` cells so only the 3x3 block of
+    neighbouring cells is searched. Returns ``{stop: [(other_stop,
+    walk_seconds), ...]}`` for every stop (an empty list when none is in
+    range); ``walk_seconds = distance / speed_m_s``. Coordinates and
+    ``max_distance`` must be in metres for the times to be seconds.
+    """
+    xy = np.asarray(stop_xy, dtype=float).reshape(-1, 2)
+    radius = float(max_distance)
+    if radius <= 0:
+        return {}
+    cells: dict[tuple[int, int], list[int]] = {}
+    keys = []
+    for index, point in enumerate(xy):
+        key = (int(np.floor(point[0] / radius)), int(np.floor(point[1] / radius)))
+        keys.append(key)
+        cells.setdefault(key, []).append(index)
+    speed = max(float(speed_m_s), 1e-9)
+    transfers: dict[int, list[tuple[int, float]]] = {index: [] for index in range(len(xy))}
+    for index, point in enumerate(xy):
+        key = keys[index]
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                for other in cells.get((key[0] + dx, key[1] + dy), ()):
+                    if other == index:
+                        continue
+                    distance = float(np.hypot(*(xy[other] - point)))
+                    if distance <= radius:
+                        transfers[index].append((other, distance / speed))
+    return transfers

@@ -134,3 +134,70 @@ def mode_split(times: list[np.ndarray], betas: list[float], asc: list[float]) ->
         shares.append(exps[k] / total_exp)
 
     return shares
+
+
+def mean_trip_cost(T: np.ndarray, cost: np.ndarray, interzonal_only: bool = True) -> float:
+    """Flow-weighted mean cost of the modelled trips.
+
+    ``interzonal_only`` leaves the diagonal out: an intrazonal trip's cost is
+    whatever the zone's centroid-to-itself cost happens to be (zero when both
+    ends snap to one node), which says nothing about trip length. Returns NaN
+    when there are no trips with a finite cost.
+    """
+    T = np.asarray(T, dtype=np.float64)
+    cost = np.asarray(cost, dtype=np.float64)
+    mask = np.isfinite(cost)
+    if interzonal_only and T.shape[0] == T.shape[1]:
+        mask &= ~np.eye(T.shape[0], dtype=bool)
+    total = float(T[mask].sum())
+    return float((T[mask] * cost[mask]).sum() / total) if total > 0 else float("nan")
+
+
+def calibrate_beta(
+    P: np.ndarray,
+    A: np.ndarray,
+    cost: np.ndarray,
+    target: float,
+    kind: str = "exp",
+    max_iter: int = 100,
+    tol: float = 1e-4,
+    lo: float = 1e-8,
+    hi: float = 50.0,
+    steps: int = 60,
+) -> tuple[float, float, int, bool]:
+    """Deterrence coefficient whose modelled mean trip cost equals ``target``.
+
+    The mean interzonal trip cost of :func:`gravity` falls as beta rises (a
+    stronger deterrent keeps trips short), so the root is bracketed and found
+    by bisection on log(beta) - slower than Hyman's (1969) secant iteration
+    but it cannot overshoot into a negative beta, which the secant can on a
+    lumpy cost matrix. Returns ``(beta, achieved_mean, evaluations,
+    feasible)``; ``feasible`` is False when the target lies outside what any
+    beta in [lo, hi] can produce, and the bound nearest to it is returned.
+    """
+
+    def mean_at(beta: float) -> float:
+        T, _, _ = gravity(P, A, cost, beta, kind, max_iter, tol)
+        return mean_trip_cost(T, cost)
+
+    m_lo, m_hi = mean_at(lo), mean_at(hi)
+    if not (np.isfinite(m_lo) and np.isfinite(m_hi)):
+        return lo, m_lo, 2, False
+    if target >= m_lo:
+        return lo, m_lo, 2, target == m_lo
+    if target <= m_hi:
+        return hi, m_hi, 2, target == m_hi
+    a, b = float(np.log(lo)), float(np.log(hi))
+    mid_mean = m_lo
+    evaluations = 2
+    for _ in range(steps):
+        evaluations += 1
+        mid = 0.5 * (a + b)
+        mid_mean = mean_at(float(np.exp(mid)))
+        if mid_mean > target:
+            a = mid
+        else:
+            b = mid
+        if abs(mid_mean - target) <= 1e-6 * max(1.0, abs(target)):
+            break
+    return float(np.exp(0.5 * (a + b))), mid_mean, evaluations, True

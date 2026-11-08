@@ -16,6 +16,10 @@ from the start and do not count against ``p``.
 
 from __future__ import annotations
 
+import itertools
+import math
+from typing import Any, Sequence
+
 import numpy as np
 
 INF = float("inf")
@@ -403,4 +407,77 @@ def capacitated_siting(
         "cost": cost_arr,
         "uncovered": uncovered,
         "obj_history": obj_history,
+    }
+
+
+def exact_location_audit(
+    D: np.ndarray,
+    w: np.ndarray,
+    p: int,
+    method: str = "pmedian",
+    radius: float | None = None,
+    fixed: Sequence[int] = (),
+    max_combinations: int = 50000,
+    candidate_costs: np.ndarray | None = None,
+    budget: float | None = None,
+) -> dict[str, Any]:
+    """Audit a heuristic siting against the exact optimum when the case is small.
+
+    Enumerates every set of at most ``p`` free candidates (plus the ``fixed``
+    ones) and returns the best ``pmedian`` (minimum weighted cost; unreachable
+    pairs cost 1.5x the largest finite cost) or ``coverage`` (maximum weight
+    within ``radius``) objective, optionally under a ``budget`` on
+    ``candidate_costs``. ``D`` is (candidates x demand). Returns
+    ``{"audited": False, "reason": ...}`` instead of attempting an unsafe
+    combinatorial run when the number of subsets exceeds ``max_combinations``.
+    """
+    D = np.asarray(D, dtype=float)
+    w = np.asarray(w, dtype=float)
+    fixed_t = tuple(int(item) for item in fixed)
+    fixed_set = set(fixed_t)
+    free = [index for index in range(D.shape[0]) if index not in fixed_set]
+    p = min(int(p), len(free))
+    start_size = 0 if fixed_t else 1
+    combinations = sum(math.comb(len(free), size) for size in range(start_size, p + 1))
+    if combinations > int(max_combinations):
+        return {"audited": False, "combinations": combinations, "reason": "search-space-limit"}
+    if method not in ("coverage", "pmedian"):
+        raise ValueError("method must be 'coverage' or 'pmedian'.")
+    reach = 0.0
+    if method == "coverage":
+        if radius is None:
+            raise ValueError("radius is required for coverage audit.")
+        reach = float(radius)
+
+    finite = D[np.isfinite(D)]
+    penalty = (float(finite.max()) * 1.5) if finite.size else 1.0
+    best_value = -INF if method == "coverage" else INF
+    best: tuple[int, ...] = ()
+    site_cost = (
+        np.zeros(D.shape[0], dtype=float)
+        if candidate_costs is None
+        else np.maximum(0.0, np.asarray(candidate_costs, dtype=float))
+    )
+    for size in range(start_size, p + 1):
+        for choice in itertools.combinations(free, size):
+            if budget is not None and site_cost[list(choice)].sum() > float(budget) + 1e-9:
+                continue
+            selected = fixed_t + choice
+            if not selected:
+                value = 0.0
+            elif method == "coverage":
+                value = float(w[(D[list(selected)] <= reach).any(axis=0)].sum())
+            else:
+                costs = np.where(np.isfinite(D[list(selected)]), D[list(selected)], penalty)
+                value = float((costs.min(axis=0) * w).sum())
+            better = value > best_value if method == "coverage" else value < best_value
+            if better:
+                best_value, best = value, choice
+    if not best and not fixed_t and not np.isfinite(best_value):
+        return {"audited": False, "combinations": combinations, "reason": "infeasible-budget"}
+    return {
+        "audited": True,
+        "combinations": combinations,
+        "objective": float(best_value),
+        "selected": list(best),
     }

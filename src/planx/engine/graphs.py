@@ -308,3 +308,138 @@ def build_segment_graph(polylines: list[np.ndarray], tolerance: float = 0.01) ->
         np.asarray(ang, dtype=np.float64)[order],
         np.asarray(metric, dtype=np.float64)[order],
     )
+
+
+def weak_components(graph: NodeGraph) -> tuple[np.ndarray, int]:
+    """Return the weak (undirected) component id per node and the component count."""
+    undirected: list[list[int]] = [[] for _ in range(graph.num_nodes)]
+    for left, right in zip(graph.edge_from, graph.edge_to):
+        undirected[int(left)].append(int(right))
+        undirected[int(right)].append(int(left))
+    labels = np.full(graph.num_nodes, -1, dtype=np.int32)
+    component = 0
+    for root in range(graph.num_nodes):
+        if labels[root] >= 0:
+            continue
+        labels[root] = component
+        stack = [root]
+        while stack:
+            node = stack.pop()
+            for neighbor in undirected[node]:
+                if labels[neighbor] < 0:
+                    labels[neighbor] = component
+                    stack.append(neighbor)
+        component += 1
+    return labels, component
+
+
+def weak_component_count(graph: NodeGraph) -> int:
+    """How many weak components the graph has, using SciPy when it is installed.
+
+    The answer is identical either way; SciPy is only faster on large networks.
+    """
+    try:
+        from scipy.sparse import csgraph, csr_matrix
+
+        matrix = csr_matrix(
+            (graph.adj_cost, graph.adj_node, graph.indptr),
+            shape=(graph.num_nodes, graph.num_nodes),
+        )
+        return int(csgraph.connected_components(matrix, directed=False)[0])
+    except Exception:
+        return weak_components(graph)[1]
+
+
+def dead_end_branches(graph: NodeGraph, min_length: float = 0.0) -> dict[str, np.ndarray]:
+    """Label every dead-end branch: the chain hanging behind a degree-1 node.
+
+    A dead-end is a *chain*, not a node. A cul-de-sac is the whole street from
+    its junction out to the turning head, and it is that length - not the
+    number of tips - that says how far a resident has to drive before reaching
+    a through route. The walk starts at each tip and follows the unique
+    continuation through degree-2 nodes until it reaches a junction
+    (degree >= 3) or the far tip of a segment that touches nothing else.
+
+    Self-loops are dropped from the adjacency: an edge that leaves and returns
+    to the same node is not a way out of it.
+
+    ``min_length`` is in the same units as ``graph.edge_len``. A branch shorter
+    than it is flagged as a stub (a digitising gap rather than a street);
+    stubs are flagged, not dropped.
+
+    Returns parallel arrays:
+
+    ================= ============ ==========================================
+    ``edge_branch``   (E,) int     branch id, -1 when the edge is not a dead end
+    ``edge_depth``    (E,) int     edges between the tip and this edge
+    ``node_branch``   (N,) int     branch id for every node on a branch, else -1
+    ``degree``        (N,) int     undirected degree
+    ``branch_tip``    (B,) int     degree-1 node the walk started from
+    ``branch_anchor`` (B,) int     junction it ends at, -1 if there is none
+    ``branch_length`` (B,) float   length in the units of ``edge_len``
+    ``branch_edges``  (B,) int     segment count
+    ``branch_stub``   (B,) bool    shorter than ``min_length``
+    ================= ============ ==========================================
+    """
+    node_count = graph.num_nodes
+    edge_count = graph.num_edges
+
+    adjacency: list[list[tuple[int, int]]] = [[] for _ in range(node_count)]
+    for edge_id in range(edge_count):
+        start = int(graph.edge_from[edge_id])
+        end = int(graph.edge_to[edge_id])
+        if start == end:
+            continue
+        adjacency[start].append((end, edge_id))
+        adjacency[end].append((start, edge_id))
+    degree = np.fromiter((len(row) for row in adjacency), dtype=np.int32, count=node_count)
+
+    edge_branch = np.full(edge_count, -1, dtype=np.int32)
+    edge_depth = np.zeros(edge_count, dtype=np.int32)
+    node_branch = np.full(node_count, -1, dtype=np.int32)
+
+    tips: list[int] = []
+    anchors: list[int] = []
+    lengths: list[float] = []
+    counts: list[int] = []
+    stubs: list[bool] = []
+    for tip in range(node_count):
+        if degree[tip] != 1:
+            continue
+        node, edge_id = adjacency[tip][0]
+        if edge_branch[edge_id] >= 0:
+            continue  # the far end of a chain another tip already walked
+        branch = len(tips)
+        node_branch[tip] = branch
+        walked: list[int] = []
+        depth = 0
+        while edge_branch[edge_id] < 0:
+            edge_branch[edge_id] = branch
+            edge_depth[edge_id] = depth
+            node_branch[node] = branch
+            walked.append(edge_id)
+            if degree[node] != 2:
+                break  # a junction, or the tip at the other end of a lone segment
+            onward = [item for item in adjacency[node] if item[1] != edge_id]
+            if not onward:
+                break
+            node, edge_id = onward[0]
+            depth += 1
+        total = float(np.asarray(graph.edge_len)[walked].sum())
+        tips.append(tip)
+        anchors.append(node if degree[node] >= 3 else -1)
+        lengths.append(total)
+        counts.append(len(walked))
+        stubs.append(bool(min_length > 0.0 and total < min_length))
+
+    return {
+        "edge_branch": edge_branch,
+        "edge_depth": edge_depth,
+        "node_branch": node_branch,
+        "degree": degree,
+        "branch_tip": np.asarray(tips, dtype=np.int32),
+        "branch_anchor": np.asarray(anchors, dtype=np.int32),
+        "branch_length": np.asarray(lengths, dtype=np.float64),
+        "branch_edges": np.asarray(counts, dtype=np.int32),
+        "branch_stub": np.asarray(stubs, dtype=bool),
+    }
