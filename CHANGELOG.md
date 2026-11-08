@@ -7,6 +7,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.30.0] - 2026-11-08
+### Added
+- **Directed space syntax engine** (opt-in), ported from the PlanX QGIS plugin 4.23.0:
+  `syntax.segment_angular_analysis(..., engine="directed")` and
+  `syntax.directed_segment_angular_analysis`. It differs from the default engine in
+  three ways:
+  - *Directed segment-end routing* (Turner 2007; as in depthmapX): every segment has
+    one state per direction of travel and a route that enters a segment by one end
+    must leave by the other. The undirected dual graph let a route "pass through" a
+    side street while only touching its junction end, or U-turn out of a cul-de-sac;
+    that shortened angular depths (a 170-degree turn could be dodged as 0 + 10
+    degrees) and credited choice to dead ends (in a four-arm cross the legacy engine
+    gives the arms choice 1 / 0.5; the directed engine gives 0).
+  - *Normalisation* after Hillier, Yang & Turner (2012, JOSS 3(2): 155-193):
+    `NAIN = NC ** 1.2 / (TD + 2)` with NC counting the origin, instead of
+    `(NC + 2) ** 1.2 / (TD + 2)`. NACH is unchanged.
+  - *Tie order*: equal-depth states settle in the order of the straight-on moves, so
+    tied routes share a pair exactly and symmetric networks get symmetric choice
+    (the legacy engine gives a 3 x 3 lattice six different choice values; the
+    directed engine gives 6.0 everywhere).
+  The global radius runs on SciPy (Dijkstra plus sparse triangular solves); metric
+  radii use an exact pure-Python Brandes pass. Results matched the plugin to 1e-9 when
+  ported; the tests check them against hand values and a brute-force route
+  enumeration. The result also carries `cancelled`.
+- `graphs.SegmentGraph` gains the directed segment-end arrays (`dir_indptr`, `dir_adj`,
+  `dir_ang`, `dir_metric`, all optional) and `has_directed`; `build_segment_graph`
+  fills them.
+
+### Unchanged
+- `segment_angular_analysis` without `engine=` (`engine="legacy"`) returns the 2.29.0
+  numbers bit for bit; the undirected arrays of `SegmentGraph` are identical. Tests pin
+  the legacy values on a line, a cross, a ring, a lattice and a fork.
+
 ## [2.29.0] - 2026-11-08
 ### Added
 Seventeen engine modules and eleven engine functions ported from the PlanX QGIS plugin
