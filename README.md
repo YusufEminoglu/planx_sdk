@@ -133,6 +133,7 @@ points; the full signatures and docstrings are available via `help()` or the
 | `planx.engine` | Low-level NumPy/SciPy kernels shared by the engines | `engine.paths.many_to_many`, `engine.centrality.brandes_betweenness`, `engine.allocate.allocate_land_use`, `engine.optimize.greedy_mclp` |
 | `planx.engine` (accessibility & transport) | Decay functions, Hansen, 2SFCA, static traffic assignment, PTAL, parking, jobs-housing | `accessibility.decay`, `accessibility.two_step_fca`, `accessibility.hansen`, `assignment.ArcNetwork`, `assignment.equilibrium`, `ptal.accessibility_index`, `ptal.band`, `parking.parking_demand`, `parking.supply_within`, `jobshousing.dissimilarity`, `demand.calibrate_beta` |
 | `planx.engine` (network robustness) | Link criticality, bridges, percolation, efficiency, dead ends, exact siting audit | `robustness.edge_criticality`, `robustness.bridges`, `robustness.giant_component_curve`, `robustness.global_efficiency`, `graphs.dead_end_branches`, `optimize.exact_location_audit`, `syntax.intelligibility_synergy` |
+| `planx.engine` (space syntax) | Segment angular integration and choice, NAIN/NACH, intelligibility; opt-in directed segment-end engine | `graphs.build_segment_graph`, `syntax.segment_angular_analysis` (`engine="legacy"` default, `engine="directed"`), `syntax.directed_segment_angular_analysis`, `syntax.parse_radii` |
 | `planx.engine` (seismic chain) | Ground motion, Hazus fragility, casualties, shelter, liquefaction, landslides | `gmpe.predict`, `gmpe.distances`, `fragility.damage_probabilities`, `fragility.sample_damage_states_correlated`, `impact.casualties`, `impact.shelter`, `liquefaction.zhu_probability`, `liquefaction.hazus_probability`, `landslide.jibson_displacement`, `landslide.hazus_susceptibility`, `hydro.cti` |
 | `planx.engine` (raster & areal) | Landscape metrics, least-cost corridors, areal interpolation, diagnostics, EPW | `landscape.metrics`, `costdistance.cost_distance`, `costdistance.corridor`, `interpolation.interpolate`, `uncertainty.rank_stability`, `uncertainty.validation_metrics`, `weather.read_epw` |
 
@@ -390,6 +391,39 @@ The hazard engines carry published coefficients (ASB2014 ground motion,
 Hazus 6.1 fragility, casualty and shelter tables, Zhu et al. 2015, Jibson
 2007) and are **screening** tools: the Hazus design levels are mapped onto
 Turkish regulation years without local calibration, as each module states.
+
+### 9. Space syntax: legacy and directed engines (`planx.engine.syntax`)
+
+`segment_angular_analysis` keeps its 2.29.0 results by default. `engine="directed"`
+(from 2.30.0) routes over directed segment ends as depthmapX does, so a route can
+no longer enter a segment and leave by the same end, and it normalises integration
+as `NAIN = NC ** 1.2 / (TD + 2)` (Hillier, Yang & Turner 2012) instead of the
+legacy `(NC + 2) ** 1.2 / (TD + 2)`.
+
+```python
+import numpy as np
+from planx.engine import graphs, syntax
+
+# A runs straight into B; C leaves the same junction 10 degrees off B (a hairpin)
+c = np.radians(170.0)
+streets = [
+    np.array([[-1.0, 0.0], [0.0, 0.0]]),           # A
+    np.array([[0.0, 0.0], [1.0, 0.0]]),            # B
+    np.array([[0.0, 0.0], [np.cos(c), np.sin(c)]]),  # C
+]
+g = graphs.build_segment_graph(streets)
+old = syntax.segment_angular_analysis(g)                     # default: engine="legacy"
+new = syntax.segment_angular_analysis(g, engine="directed")
+print(old["td"].round(3), old["choice"])   # [0.111 0.111 0.222] [0. 1. 0.]
+print(new["td"].round(3), new["choice"])   # [1.889 0.111 2.   ] [0. 0. 0.]
+print(old["nain"].round(3), new["nain"].round(3))
+# [3.268 3.268 3.104] [0.961 1.77  0.934]
+```
+
+The legacy engine lets A reach C by "passing through" B at the shared junction
+(0 + 10 degrees) instead of making the 170-degree turn, and credits B with that
+route's choice; the directed engine forbids it. Integration values from the two
+engines are not comparable with each other.
 
 ---
 

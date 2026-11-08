@@ -181,6 +181,19 @@ class SegmentGraph:
       (midpoint-to-midpoint convention).
     * ``adj_metric`` - metric cost: half-length of each polyline
       (midpoint-to-midpoint distance), used for radius pruning.
+
+    ``indptr/adj_seg/adj_ang/adj_metric`` are the undirected view (segment to
+    segment). The default ``engine="legacy"`` space syntax analysis runs on it.
+
+    ``dir_indptr/dir_adj/dir_ang/dir_metric`` are the **directed segment-end**
+    view used by ``engine="directed"`` (as depthmapX does): every segment ``s``
+    has two states, ``2*s + e`` meaning "travelling along ``s`` towards its end
+    ``e``" (``e = 0`` the first vertex, ``1`` the last). From state ``2*s + e``
+    the only moves are into the segments that meet ``s`` at its end ``e``;
+    entering segment ``t`` at its end ``f`` puts the walker in state
+    ``2*t + (1 - f)``, so it can only leave ``t`` by the other end. A route can
+    therefore never enter a segment and turn back out of the same end. They are
+    ``None`` when the graph was built by hand without them.
     """
 
     __slots__ = (
@@ -192,6 +205,10 @@ class SegmentGraph:
         "adj_seg",
         "adj_ang",
         "adj_metric",
+        "dir_indptr",
+        "dir_adj",
+        "dir_ang",
+        "dir_metric",
     )
 
     def __init__(
@@ -203,6 +220,10 @@ class SegmentGraph:
         adj_seg: np.ndarray,
         adj_ang: np.ndarray,
         adj_metric: np.ndarray,
+        dir_indptr: np.ndarray | None = None,
+        dir_adj: np.ndarray | None = None,
+        dir_ang: np.ndarray | None = None,
+        dir_metric: np.ndarray | None = None,
     ) -> None:
         """Store dual-graph arrays and derive per-segment connectivity."""
         self.n = n
@@ -212,11 +233,25 @@ class SegmentGraph:
         self.adj_seg = adj_seg
         self.adj_ang = adj_ang
         self.adj_metric = adj_metric
+        self.dir_indptr = dir_indptr
+        self.dir_adj = dir_adj
+        self.dir_ang = dir_ang
+        self.dir_metric = dir_metric
         counts = np.zeros(n, dtype=np.int32)
         # connectivity = number of distinct neighbouring segments
         for s in range(n):
             counts[s] = len(set(adj_seg[indptr[s] : indptr[s + 1]].tolist()))
         self.connectivity = counts
+
+    @property
+    def has_directed(self) -> bool:
+        """True when the directed segment-end arrays are present."""
+        return (
+            self.dir_indptr is not None
+            and self.dir_adj is not None
+            and self.dir_ang is not None
+            and self.dir_metric is not None
+        )
 
 
 def _bearing(p0: np.ndarray, p1: np.ndarray) -> float:
@@ -243,8 +278,26 @@ def internal_curvature_deg(coords: np.ndarray) -> float:
     return total
 
 
+def _csr(
+    src: list[int], dst: list[int], values: tuple[list[float], ...], n: int
+) -> tuple[np.ndarray, ...]:
+    """Sort parallel edge lists by source into CSR arrays ``(indptr, dst, *values)``."""
+    src_arr = np.asarray(src, dtype=np.int64)
+    order = np.argsort(src_arr, kind="stable")
+    counts = np.bincount(src_arr, minlength=n)
+    indptr = np.concatenate([[0], np.cumsum(counts)]).astype(np.int64)
+    out: list[np.ndarray] = [indptr, np.asarray(dst, dtype=np.int32)[order]]
+    for vals in values:
+        out.append(np.asarray(vals, dtype=np.float64)[order])
+    return tuple(out)
+
+
 def build_segment_graph(polylines: list[np.ndarray], tolerance: float = 0.01) -> SegmentGraph:
-    """Build the angular dual graph from a list of (k_i, 2) coordinate arrays."""
+    """Build the angular dual graph from a list of (k_i, 2) coordinate arrays.
+
+    Builds both the undirected segment adjacency and the directed segment-end
+    state graph (see :class:`SegmentGraph`).
+    """
 
     tolerance = float(tolerance)
     if not math.isfinite(tolerance) or tolerance <= 0:
@@ -259,30 +312,34 @@ def build_segment_graph(polylines: list[np.ndarray], tolerance: float = 0.01) ->
         """Quantised key used to snap coincident polyline endpoints."""
         return (round(pt[0] / tolerance), round(pt[1] / tolerance))
 
-    # ends[node] -> list of (segment id, outward bearing)
-    ends: dict[tuple[int, int], list[tuple[int, float]]] = {}
+    # ends[node] -> list of (segment id, end index, outward bearing)
+    ends: dict[tuple[int, int], list[tuple[int, int, float]]] = {}
     n = len(polylines)
     seg_len = np.empty(n, dtype=np.float64)
     seg_curve = np.empty(n, dtype=np.float64)
     for s, coords in enumerate(polylines):
         seg_len[s] = polyline_length(coords)
         seg_curve[s] = internal_curvature_deg(coords) / 90.0
-        for pt, nxt in ((coords[0], coords[1]), (coords[-1], coords[-2])):
+        for e, (pt, nxt) in enumerate(((coords[0], coords[1]), (coords[-1], coords[-2]))):
             key = node_key(pt)
-            ends.setdefault(key, []).append((s, _bearing(pt, nxt)))
+            ends.setdefault(key, []).append((s, e, _bearing(pt, nxt)))
 
     src: list[int] = []
     dst: list[int] = []
     ang: list[float] = []
     metric: list[float] = []
+    dsrc: list[int] = []
+    ddst: list[int] = []
+    dang: list[float] = []
+    dmetric: list[float] = []
     for incident in ends.values():
         m = len(incident)
         if m < 2:
             continue
         for i in range(m):
-            s, bs = incident[i]
+            s, es, bs = incident[i]
             for j in range(i + 1, m):
-                t, bt = incident[j]
+                t, et, bt = incident[j]
                 if s == t:
                     continue  # self loop (closed ring) - no angular edge
                 # Travelling through the junction: arrive opposite to one
@@ -294,19 +351,27 @@ def build_segment_graph(polylines: list[np.ndarray], tolerance: float = 0.01) ->
                 dst.extend((t, s))
                 ang.extend((cost_ang, cost_ang))
                 metric.extend((cost_met, cost_met))
+                # Directed: leave s by end es into t at et (then t can only be
+                # left by its other end), and the mirror move.
+                dsrc.extend((2 * s + es, 2 * t + et))
+                ddst.extend((2 * t + (1 - et), 2 * s + (1 - es)))
+                dang.extend((cost_ang, cost_ang))
+                dmetric.extend((cost_met, cost_met))
 
-    src_arr = np.asarray(src, dtype=np.int64)
-    order = np.argsort(src_arr, kind="stable")
-    counts = np.bincount(src_arr, minlength=n)
-    indptr = np.concatenate([[0], np.cumsum(counts)]).astype(np.int64)
+    indptr, adj_seg, adj_ang, adj_metric = _csr(src, dst, (ang, metric), n)
+    dir_indptr, dir_adj, dir_ang, dir_metric = _csr(dsrc, ddst, (dang, dmetric), 2 * n)
     return SegmentGraph(
         n,
         seg_len,
         seg_curve,
         indptr,
-        np.asarray(dst, dtype=np.int32)[order],
-        np.asarray(ang, dtype=np.float64)[order],
-        np.asarray(metric, dtype=np.float64)[order],
+        adj_seg,
+        adj_ang,
+        adj_metric,
+        dir_indptr,
+        dir_adj,
+        dir_ang,
+        dir_metric,
     )
 
 
