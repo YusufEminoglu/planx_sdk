@@ -68,7 +68,7 @@ More worked examples (Getis-Ord Gi\*, MCLP siting, seismic Monte Carlo, Spacemat
 * 🚀 **Headless & Scalable:** Run large-scale geospatial routines inside Jupyter notebooks, FastAPI/Flask backends, Docker containers, Celery workers, or AWS Lambda/Cloud Run.
 * ⚡ **Vectorized Performance:** Heavy mathematical models (e.g., Getis-Ord Gi\*, E2SFCA, KDTree IDW, Brandes betweenness, CSR Dijkstra) leverage fast contiguous NumPy arrays and SciPy sparse graph matrices.
 * 🔬 **Scientific Rigor:** Implements validated academic algorithms across spatial statistics, urban physics, Space Syntax, and multi-hazard climate adaptation.
-* 🧪 **Deterministic & Tested:** Over 500 automated unit tests ensuring high mathematical stability and precision across Python 3.9 through 3.13.
+* 🧪 **Deterministic & Tested:** Over 650 automated unit tests ensuring high mathematical stability and precision across Python 3.9 through 3.13.
 
 ---
 
@@ -105,7 +105,10 @@ planx/
 ├── demographics/         # Aging and silver-mobility accessibility indices
 ├── environment/          # Urban biodiversity corridor connectivity
 ├── quality/              # Weighted statistics, classification, bootstrap CI, Pareto screening
-└── engine/               # 27 headless embedded computation engines (air, hydro, syntax, transit, etc.)
+└── engine/               # 44 headless engine modules ported from the PlanX QGIS plugin:
+                          #   access & 2SFCA, traffic assignment, PTAL, parking, robustness,
+                          #   ground motion, Hazus fragility & casualties, liquefaction,
+                          #   landslides, landscape metrics, cost distance, syntax, transit...
 ```
 
 ---
@@ -128,6 +131,10 @@ points; the full signatures and docstrings are available via `help()` or the
 | `planx.mobility` | Traffic assignment, OD estimation, EV fleet and transit operations | `bpr_link_performance_function`, `frank_wolfe_user_equilibrium`, `gravity_model_od_estimation`, `furness_matrix_balancing`, `optimize_ev_fleet_charging` |
 | `planx.quality` | Dependency-light summaries and decision utilities | `array_summary`, `weighted_quantile`, `gini_coefficient`, `classify_values`, `bootstrap_mean_ci`, `pareto_front` |
 | `planx.engine` | Low-level NumPy/SciPy kernels shared by the engines | `engine.paths.many_to_many`, `engine.centrality.brandes_betweenness`, `engine.allocate.allocate_land_use`, `engine.optimize.greedy_mclp` |
+| `planx.engine` (accessibility & transport) | Decay functions, Hansen, 2SFCA, static traffic assignment, PTAL, parking, jobs-housing | `accessibility.decay`, `accessibility.two_step_fca`, `accessibility.hansen`, `assignment.ArcNetwork`, `assignment.equilibrium`, `ptal.accessibility_index`, `ptal.band`, `parking.parking_demand`, `parking.supply_within`, `jobshousing.dissimilarity`, `demand.calibrate_beta` |
+| `planx.engine` (network robustness) | Link criticality, bridges, percolation, efficiency, dead ends, exact siting audit | `robustness.edge_criticality`, `robustness.bridges`, `robustness.giant_component_curve`, `robustness.global_efficiency`, `graphs.dead_end_branches`, `optimize.exact_location_audit`, `syntax.intelligibility_synergy` |
+| `planx.engine` (seismic chain) | Ground motion, Hazus fragility, casualties, shelter, liquefaction, landslides | `gmpe.predict`, `gmpe.distances`, `fragility.damage_probabilities`, `fragility.sample_damage_states_correlated`, `impact.casualties`, `impact.shelter`, `liquefaction.zhu_probability`, `liquefaction.hazus_probability`, `landslide.jibson_displacement`, `landslide.hazus_susceptibility`, `hydro.cti` |
+| `planx.engine` (raster & areal) | Landscape metrics, least-cost corridors, areal interpolation, diagnostics, EPW | `landscape.metrics`, `costdistance.cost_distance`, `costdistance.corridor`, `interpolation.interpolate`, `uncertainty.rank_stability`, `uncertainty.validation_metrics`, `weather.read_epw` |
 
 ---
 
@@ -338,6 +345,54 @@ front = pareto_front([[0.8, 12.0], [0.6, 9.0], [0.9, 15.0]], maximize=[True, Fal
 
 ---
 
+### 8. Plugin-parity planning engines (`planx.engine`)
+
+The analyses of the PlanX QGIS plugin run here on plain arrays: travel-time
+matrices, GTFS-style dicts, rasters and per-building attribute arrays.
+
+```python
+import numpy as np
+from planx.engine import accessibility, fragility, gmpe, impact, landscape, ptal
+
+# 2SFCA: 2 clinics (rows) x 3 neighbourhoods (columns), travel times in minutes
+minutes = np.array([[5.0, 12.0, 25.0], [20.0, 8.0, 6.0]])
+access, ratio = accessibility.two_step_fca(
+    minutes, supply=[10.0, 4.0], population=[2000.0, 1500.0, 3000.0],
+    kind="gaussian", param=10.0, cutoff=30.0,
+)
+print("doctors per head:", access.round(5))     # [0.0035  0.0026  0.00103]
+
+# PTAL for one site: two bus routes at a stop 4 min away, one rail route 10 min away
+ai = ptal.accessibility_index(
+    {"s1": 4.0, "s2": 10.0},
+    {"s1": {"B1": 6.0, "B2": 12.0}, "s2": {"R1": 4.0}},
+    {"B1": "bus", "B2": "bus", "R1": "rail"},
+)
+print("PTAL:", round(ai["ai"], 2), ptal.band(ai["ai"]))   # PTAL: 6.54 2
+
+# Earthquake chain: ASB2014 PGA -> Hazus damage states -> casualties at 2 a.m.
+gm = gmpe.predict("RJB", magnitude=[7.0, 7.0], distance_km=[5.0, 25.0],
+                  vs30=[300.0, 760.0], mechanism=["SS", "SS"])
+levels = fragility.design_level([1978, 2012])
+types = fragility.resolve_building_type(np.array(["C1", "C1"]), floors=[5, 9])
+damage = fragility.damage_probabilities(gm["pga_g"], levels, types)
+hurt = impact.casualties(damage, types, occupants=[60.0, 120.0],
+                         occupancy=["Residential", "Residential"], time_of_day="2am")
+print("P(complete):", damage["complete"].round(3))   # [0.474 0.002]
+
+# FRAGSTATS-style landscape metrics on a 10 m land-cover raster
+cover = np.array([[1, 1, 2], [1, 2, 2], [3, 3, 2]])
+rows, land, _ = landscape.metrics(cover, cover > 0, cell_m=10.0)
+print("SHDI:", round(land["SHDI"], 3))               # 1.061
+```
+
+The hazard engines carry published coefficients (ASB2014 ground motion,
+Hazus 6.1 fragility, casualty and shelter tables, Zhu et al. 2015, Jibson
+2007) and are **screening** tools: the Hazus design levels are mapped onto
+Turkish regulation years without local calibration, as each module states.
+
+---
+
 ## ⚡ Performance & Benchmarks
 
 PlanX SDK benchmarks on standard spatial datasets (Intel Core i9 / AMD Ryzen 9):
@@ -410,7 +465,7 @@ If you use PlanX SDK in scientific research, academic publications, or urban res
   title        = {{PlanX SDK: Headless Spatial Analytics, Spatial Statistics, and Urban Resilience Engine}},
   year         = {2026},
   publisher    = {Zenodo},
-  version      = {2.28.1},
+  version      = {2.29.0},
   doi          = {10.5281/zenodo.20753169},
   url          = {https://github.com/YusufEminoglu/planx_sdk}
 }

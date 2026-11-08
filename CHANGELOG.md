@@ -7,6 +7,68 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.29.0] - 2026-11-08
+### Added
+Seventeen engine modules and eleven engine functions ported from the PlanX QGIS plugin
+(v4.23.0), with the QGIS and Qt layers removed. They take plain NumPy arrays, dicts and
+rasters; geometry and layer I/O stay with the caller.
+
+- **Accessibility** (`planx.engine.accessibility`): cumulative, linear, exponential,
+  Gaussian, power and logistic decay with a hard cutoff, `half_weight_time`, Hansen
+  potential and (E)2SFCA, with a block-wise `AccessAccumulator` that never holds the full
+  OD matrix.
+- **Traffic assignment** (`planx.engine.assignment`): BPR volume-delay and Beckmann
+  objective, `ArcNetwork` (parallel arcs collapsed), all-or-nothing, MSA, Frank-Wolfe and
+  conjugate Frank-Wolfe user equilibrium with relative-gap history, and v/c LOS bands.
+- **PTAL** (`planx.engine.ptal`): Transport for London accessibility index (SAP catchments,
+  SWT + reliability, EDF, best route plus half the rest) and the nine bands, plus per-route
+  frequencies from a parsed GTFS feed.
+- **Parking** (`planx.engine.parking`): `category=basis:rate` tables (unit / sqm / seat),
+  per-zone demand, unmatched categories, supply within a radius and a balance that keeps
+  unsurveyed zones out of the deficit.
+- **Jobs-housing** (`planx.engine.jobshousing`): balance index, ratio, commute sheds and
+  Duncan dissimilarity.
+- **Network robustness** (`planx.engine.robustness`): OD link criticality (extra cost and
+  disconnected pairs per removed edge), Tarjan bridges, percolation curves, Schneider
+  robustness index, critical fraction and Latora-Marchiori global efficiency.
+- **Ground motion** (`planx.engine.gmpe`, `gmpe_data`): Akkar, Sandikkaya & Bommer (2014)
+  with the published RJB / Repi / Rhypo tables, nonlinear site term, Vs30 cap, epsilon
+  shifts, applicability flags and point-source / fault-trace distances. Verified against
+  pyGMM to 1e-9 on 744 spectral values (`tests/data/asb14_pygmm_reference.json`).
+- **Hazus fragility** (`planx.engine.fragility`): equivalent-PGA medians (Tables 5-37 to
+  5-40), design levels by construction year, height classes, five-state damage
+  probabilities, independent and ground-motion-correlated damage sampling, and debris
+  radius, solid volume, pile volume and mass per damage state. `engine.seismic` is unchanged.
+- **Casualties and shelter** (`planx.engine.impact`): Hazus Section 12 indoor/outdoor
+  casualty event tree by severity and scenario time, Section 13 displaced households and
+  public shelter need.
+- **Liquefaction** (`planx.engine.liquefaction`): Zhu et al. (2015) probability and areal
+  coverage, Allen & Wald (2007) Vs30 from slope, Hazus susceptibility-category probability,
+  settlement and threshold PGA.
+- **Coseismic landslides** (`planx.engine.landslide`): Jibson (2007) Newmark displacement
+  (median and P90) and Hazus critical acceleration from geologic group, moisture and slope.
+- **Landscape metrics** (`planx.engine.landscape`): FRAGSTATS-style class and landscape
+  metrics (CA, PLAND, NP, PD, LPI, TE, ED, SHAPE_MN, TCA, CPLAND, AI, CONTAG, SHDI, SHEI,
+  SIDI) with SciPy and pure-Python patch labelling.
+- **Cost distance** (`planx.engine.costdistance`): resistance-raster cost distance (4 / 8
+  neighbours, nodata barriers), least-cost path tracing and normalised corridors.
+- **Areal interpolation** (`planx.engine.interpolation`): area-weighted and binary
+  dasymetric transfer of extensive and intensive variables, with mass-check totals.
+- **Diagnostics** (`planx.engine.uncertainty`): sample summaries, tornado ranking,
+  weight-perturbation rank stability and MAE / RMSE / bias / R2.
+- **Climate files** (`planx.engine.weather`): EPW reader with monthly GHI, temperature and
+  wind, and measured-to-clear-sky solar factors.
+- New functions in existing engines: `demand.calibrate_beta` and `demand.mean_trip_cost`,
+  `graphs.dead_end_branches`, `graphs.weak_components` and `graphs.weak_component_count`,
+  `hydro.d8_steepest`, `hydro.slope_radians` and `hydro.cti`,
+  `optimize.exact_location_audit`, `syntax.intelligibility_synergy` and
+  `transit.walking_transfers`.
+- 52 new tests with hand-computed expected values.
+
+### Fixed
+- Ruff lint and format findings in the biotope area factor module and its tests, so
+  `ruff check .` and `ruff format --check` pass again.
+
 ## [2.28.2] - 2026-11-07
 ### Added
 - **Resilience**: Berlin Biotope Area Factor (BAF / BFF) and Malmö Green Factor (GYF) ecological surface area engine (`planx.resilience.calculate_biotope_area_factor`).
