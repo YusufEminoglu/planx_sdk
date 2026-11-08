@@ -97,7 +97,9 @@ class BiotopeAreaReport:
             "composite_runoff_coefficient": round(self.composite_runoff_coefficient, 4),
             "runoff_reduction_pct": round(self.runoff_reduction_percentage, 2),
             "biodiversity_shannon_index": round(self.biodiversity_shannon_index, 4),
-            "evapotranspiration_cooling_score_out_of_10": round(self.evapotranspiration_cooling_score, 2),
+            "evapotranspiration_cooling_score_out_of_10": round(
+                self.evapotranspiration_cooling_score, 2
+            ),
             "is_compliant": self.is_compliant,
             "target_threshold": self.target_threshold,
             "surface_breakdown_count": len(self.surface_breakdown),
@@ -152,7 +154,9 @@ def calculate_biotope_area_factor(
                     area_m2=float(s.get("area_m2", 0.0)),
                     description=str(s.get("description", "")),
                     custom_weight=float(s["custom_weight"]) if "custom_weight" in s else None,
-                    custom_runoff_coeff=float(s["custom_runoff_coeff"]) if "custom_runoff_coeff" in s else None,
+                    custom_runoff_coeff=float(s["custom_runoff_coeff"])
+                    if "custom_runoff_coeff" in s
+                    else None,
                 )
             )
 
@@ -183,7 +187,9 @@ def calculate_biotope_area_factor(
 
     # Runoff attenuation percentage vs baseline
     if baseline_impervious_c > 0.0:
-        attenuation_pct = max(0.0, min(100.0, (1.0 - (c_composite / baseline_impervious_c)) * 100.0))
+        attenuation_pct = max(
+            0.0, min(100.0, (1.0 - (c_composite / baseline_impervious_c)) * 100.0)
+        )
     else:
         attenuation_pct = 0.0
 

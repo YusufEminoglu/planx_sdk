@@ -5,11 +5,9 @@ Tests for Berlin Biotope Area Factor (BAF) and Malmö Green Factor Engine.
 
 from __future__ import annotations
 
-import math
 import pytest
 
 from planx.resilience.green_factor_biotope_area_ratio import (
-    BiotopeAreaReport,
     BiotopeSurfaceElement,
     SurfaceEcologicalType,
     calculate_biotope_area_factor,
@@ -20,9 +18,13 @@ def test_basic_baf_calculation():
     """Verify BAF calculation on a standard 1,000 m2 parcel."""
     surfaces = [
         BiotopeSurfaceElement(SurfaceEcologicalType.SEALED_IMPERVIOUS, 400.0, "Building footprint"),
-        BiotopeSurfaceElement(SurfaceEcologicalType.SEMI_PERVIOUS_PAVER, 200.0, "Permeable driveway"),
+        BiotopeSurfaceElement(
+            SurfaceEcologicalType.SEMI_PERVIOUS_PAVER, 200.0, "Permeable driveway"
+        ),
         BiotopeSurfaceElement(SurfaceEcologicalType.EXTENSIVE_GREEN_ROOF, 200.0, "Sedum roof"),
-        BiotopeSurfaceElement(SurfaceEcologicalType.VEGETATION_SOIL_CONNECTED, 200.0, "Garden lawn and trees"),
+        BiotopeSurfaceElement(
+            SurfaceEcologicalType.VEGETATION_SOIL_CONNECTED, 200.0, "Garden lawn and trees"
+        ),
     ]
 
     report = calculate_biotope_area_factor(
@@ -121,10 +123,14 @@ def test_dict_input_support():
 def test_validation_errors():
     """Verify input validation handles invalid parcel area and empty surfaces."""
     with pytest.raises(ValueError, match="parcel_area_m2 must be positive"):
-        calculate_biotope_area_factor(0.0, [BiotopeSurfaceElement(SurfaceEcologicalType.SEALED_IMPERVIOUS, 100.0)])
+        calculate_biotope_area_factor(
+            0.0, [BiotopeSurfaceElement(SurfaceEcologicalType.SEALED_IMPERVIOUS, 100.0)]
+        )
 
     with pytest.raises(ValueError, match="parcel_area_m2 must be positive"):
-        calculate_biotope_area_factor(-500.0, [BiotopeSurfaceElement(SurfaceEcologicalType.SEALED_IMPERVIOUS, 100.0)])
+        calculate_biotope_area_factor(
+            -500.0, [BiotopeSurfaceElement(SurfaceEcologicalType.SEALED_IMPERVIOUS, 100.0)]
+        )
 
     with pytest.raises(ValueError, match="surfaces sequence cannot be empty"):
         calculate_biotope_area_factor(1000.0, [])
