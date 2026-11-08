@@ -258,3 +258,93 @@ def exposure(
         "total_pop": total_pop,
         "pct_pop": pct_pop,
     }
+
+
+#: D8 neighbour offsets ``(dr, dc, distance in cells, ESRI direction code)``
+#: in the fixed tie-break order used by :func:`d8_flow`.
+D8_NEIGHBORS = (
+    (0, 1, 1.0, 1),  # East
+    (1, 1, 1.4142135623730951, 2),  # Southeast
+    (1, 0, 1.0, 4),  # South
+    (1, -1, 1.4142135623730951, 8),  # Southwest
+    (0, -1, 1.0, 16),  # West
+    (-1, -1, 1.4142135623730951, 32),  # Northwest
+    (-1, 0, 1.0, 64),  # North
+    (-1, 1, 1.4142135623730951, 128),  # Northeast
+)
+
+
+def d8_steepest(dem: np.ndarray, pixel: float = 1.0) -> tuple[np.ndarray, np.ndarray]:
+    """One pass, two answers: the D8 direction and the gradient behind it.
+
+    The direction grid is identical to :func:`d8_flow` (same tie-break order).
+    A cell with no strictly lower neighbour gets code 0 and gradient 0.0 - a
+    pit, a flat, or a nodata edge.
+
+    ``pixel`` is the cell width in the DEM's horizontal units. It scales the
+    returned gradient only; which neighbour is steepest is decided on cell
+    distances. Returns ``(dirs, gradient)``: ``dirs`` as uint8 codes and
+    ``gradient`` as the steepest-descent drop over run (m/m when the DEM and
+    ``pixel`` share units).
+    """
+    dem = np.asarray(dem, dtype=np.float64)
+    rows, cols = dem.shape
+    dirs = np.zeros(dem.shape, dtype=np.uint8)
+    gradient = np.zeros(dem.shape, dtype=float)
+
+    for r in range(rows):
+        for c in range(cols):
+            if not np.isfinite(dem[r, c]):
+                continue
+            max_slope = 0.0
+            flow_dir = 0
+            for dr, dc, dist, code in D8_NEIGHBORS:
+                nr, nc = r + dr, c + dc
+                if 0 <= nr < rows and 0 <= nc < cols:
+                    if not np.isfinite(dem[nr, nc]):
+                        continue
+                    slope = (dem[r, c] - dem[nr, nc]) / dist
+                    if slope > max_slope:
+                        max_slope = slope
+                        flow_dir = code
+            dirs[r, c] = flow_dir
+            gradient[r, c] = max_slope / pixel
+
+    return dirs, gradient
+
+
+def slope_radians(dem: np.ndarray, pixel: float) -> np.ndarray:
+    """Topographic slope in radians from the D8 steepest-descent gradient.
+
+    This is the gradient the flow routing uses, not a 3x3 Horn fit, so a
+    wetness index built from it agrees with the flow that produced it.
+    """
+    _, gradient = d8_steepest(dem, pixel)
+    return np.arctan(gradient)
+
+
+def cti(dem: np.ndarray, pixel: float) -> tuple[np.ndarray, np.ndarray]:
+    """Compound Topographic Index (Beven & Kirkby 1979 wetness index).
+
+    ``CTI = ln(a / tan b)`` with ``a`` the *specific catchment area* - the
+    upstream area draining through a cell per unit contour width. Flow
+    accumulation counts cells, so ``a = accumulation * pixel`` (the count times
+    the cell area, divided by a contour width of one cell).
+
+    ``pixel`` must be in **metres**: ``a`` carries a length, so a DEM in feet
+    raises CTI by ``ln(3.2808) = 1.19`` everywhere.
+
+    Cells with no downslope neighbour have ``tan b = 0`` and return ``+inf``
+    (the index is unbounded there; clip it to the range of the model it
+    feeds). Nodata cells return NaN. Returns ``(cti, gradient)``.
+    """
+    dem = np.asarray(dem, dtype=np.float64)
+    dirs, gradient = d8_steepest(dem, pixel)
+    accumulation = flow_accumulation(dirs).astype(float)
+    specific = accumulation * pixel
+
+    index = np.full(dem.shape, np.inf, dtype=float)
+    draining = gradient > 0.0
+    index[draining] = np.log(specific[draining] / gradient[draining])
+    index[~np.isfinite(dem)] = np.nan
+    return index, gradient
