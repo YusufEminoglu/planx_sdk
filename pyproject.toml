@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "planx-sdk"
 version = "2.30.0"
 authors = [
-    { name = "Yusuf Eminoğlu", email = "yusufeminoglu@gmail.com" }
+    { name = "Yusuf Eminoğlu", email = "geospacephilo@gmail.com" }
 ]
 description = "Urban planning analytics in Python: accessibility (2SFCA), space syntax, MCDA (AHP/TOPSIS), spatial statistics and resilience indices."
 readme = "README.md"
