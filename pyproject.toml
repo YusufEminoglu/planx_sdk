@@ -42,6 +42,14 @@ keywords = [
     "liquefaction",
     "landscape-metrics",
     "traffic-assignment",
+    "python-sdk",
+    "spatial-analytics",
+    "cellular-automata",
+    "isochrone",
+    "spatial-justice",
+    "urban-physics",
+    "headless-gis",
+    "spatial-planning",
 ]
 classifiers = [
     "Development Status :: 4 - Beta",
