@@ -1,5 +1,5 @@
 # Run `pre-commit install` once to enable these checks on every commit.
-# See https://pre-commit.com for details. Mypy runs in CI (see .github/workflows/ci.yml).
+# See https://pre-commit.com for details. Mypy runs in CI (see .gitlab-ci.yml).
 repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.15.17

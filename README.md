@@ -11,13 +11,13 @@
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.20753169.svg)](https://doi.org/10.5281/zenodo.20753169)
 [![Python version support](https://img.shields.io/pypi/pyversions/planx-sdk.svg?color=3b82f6)](https://pypi.org/project/planx-sdk/)
 [![Documentation](https://img.shields.io/badge/docs-GEOPHILO-10b981.svg)](https://geophilo.com/planx_sdk/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://github.com/YusufEminoglu/planx_sdk/blob/main/LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://gitlab.com/geophilo1/planx_sdk/-/blob/main/LICENSE)
 [![Code style: Ruff](https://img.shields.io/badge/code%20style-ruff-D7FF64.svg)](https://docs.astral.sh/ruff/)
 [![Test Coverage](https://img.shields.io/badge/coverage-90%25-brightgreen.svg)](#-tests-and-quality-assurance)
 
 **Urban planning analytics in Python: accessibility (2SFCA), space syntax, MCDA (AHP/TOPSIS), spatial statistics and resilience indices.**
 
-[📖 **Open Interactive Web Manual**](https://geophilo.com/planx_sdk/) • [📦 **PyPI Package**](https://pypi.org/project/planx-sdk/) • [💻 **GitHub**](https://github.com/YusufEminoglu/planx_sdk) • [🐛 **Issue Tracker**](https://github.com/YusufEminoglu/planx_sdk/issues)
+[📖 **Open Interactive Web Manual**](https://geophilo.com/planx_sdk/) • [📦 **PyPI Package**](https://pypi.org/project/planx-sdk/) • [💻 **GitLab**](https://gitlab.com/geophilo1/planx_sdk) • [🐛 **Issue Tracker**](https://gitlab.com/geophilo1/planx_sdk/-/work_items)
 
 </div>
 
@@ -499,9 +499,9 @@ If you use PlanX SDK in scientific research, academic publications, or urban res
   title        = {{PlanX SDK: Headless Spatial Analytics, Spatial Statistics, and Urban Resilience Engine}},
   year         = {2026},
   publisher    = {Zenodo},
-  version      = {2.30.0},
+  version      = {2.30.1},
   doi          = {10.5281/zenodo.20753169},
-  url          = {https://github.com/YusufEminoglu/planx_sdk}
+  url          = {https://gitlab.com/geophilo1/planx_sdk}
 }
 ```
 
@@ -509,4 +509,4 @@ If you use PlanX SDK in scientific research, academic publications, or urban res
 
 ## 📜 License
 
-Distributed under the **MIT License**. See [`LICENSE`](https://github.com/YusufEminoglu/planx_sdk/blob/main/LICENSE) for more details.
+Distributed under the **MIT License**. See [`LICENSE`](https://gitlab.com/geophilo1/planx_sdk/-/blob/main/LICENSE) for more details.

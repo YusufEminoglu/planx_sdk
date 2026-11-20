@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "planx-sdk"
-version = "2.30.0"
+version = "2.30.1"
 authors = [
     { name = "Yusuf Eminoğlu", email = "geospacephilo@gmail.com" }
 ]
@@ -72,11 +72,12 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://geophilo.com/"
+Homepage = "https://gitlab.com/geophilo1/planx_sdk"
 Documentation = "https://geophilo.com/planx_sdk/"
-Repository = "https://github.com/YusufEminoglu/planx_sdk"
-Issues = "https://github.com/YusufEminoglu/planx_sdk/issues"
-Changelog = "https://github.com/YusufEminoglu/planx_sdk/blob/main/CHANGELOG.md"
+Repository = "https://gitlab.com/geophilo1/planx_sdk"
+Issues = "https://gitlab.com/geophilo1/planx_sdk/-/work_items"
+Changelog = "https://gitlab.com/geophilo1/planx_sdk/-/blob/main/CHANGELOG.md"
+"SDK dashboard" = "https://geophilo.com/sdk-dashboard/"
 
 [project.optional-dependencies]
 dev = [
