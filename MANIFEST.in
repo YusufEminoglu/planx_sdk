@@ -4,3 +4,4 @@ include LICENSE
 include README.md
 recursive-include tests *.py
 recursive-include tests/data *.json
+prune docs

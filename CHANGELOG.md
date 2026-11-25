@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 ### Changed
 - Releases are signed with PEP 740 attestations from the GitLab pipeline (Trusted Publishing identity), so PyPI shows verified provenance for every file.
+- Documentation: the manual (`docs/index.html`) renders its formulas with KaTeX 0.19.1 instead
+  of MathJax, typesets every math symbol in the prose, fixes its broken links and pins its CDN
+  scripts. Its SDK part has a page per module with a runnable example, the real output and the
+  key formulas with sources. The README gains a hero figure, rebuilt by
+  `docs/assets/make_assets.py`; the PyPI summary, keywords and classifiers are tightened and the
+  DOI is a project URL.
 
 ### Fixed
 - `planx.spatial.calculate_15m_city_score` counts a category as reached when its nearest
