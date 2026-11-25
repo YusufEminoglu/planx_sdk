@@ -66,10 +66,29 @@ build:
       - dist/
     expire_in: 1 week
 
-publish:pypi:
+attest:pypi:
   stage: publish
   image: python:3.13
   needs: [build]
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/'
+  id_tokens:
+    SIGSTORE_ID_TOKEN:
+      aud: sigstore
+  script:
+    - python -m pip install "pypi-attestations"
+    # Sign every file in dist/ with this job's GitLab identity (Sigstore). PyPI shows the
+    # signatures as verified provenance (PEP 740) on the project page.
+    - python -m pypi_attestations sign dist/*
+  artifacts:
+    paths:
+      - dist/
+    expire_in: 1 week
+
+publish:pypi:
+  stage: publish
+  image: python:3.13
+  needs: [attest:pypi]
   rules:
     - if: '$CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/'
   environment:
@@ -81,4 +100,4 @@ publish:pypi:
   script:
     - python -m pip install "twine>=6.1"
     # twine 6.1+ exchanges the GitLab OIDC token (PYPI_ID_TOKEN) for a short-lived PyPI token.
-    - python -m twine upload --verbose dist/*
+    - python -m twine upload --verbose --attestations dist/*
