@@ -519,15 +519,20 @@ def calculate_15m_city_score(
     """Calculates the 15-Minute City accessibility index (0-100) for location points.
 
     Measures the degree to which essential amenities are reachable within a given walking
-    distance threshold, weighted by category importances.
+    distance threshold, weighted by category importances. A category counts as reached
+    when at least one of its amenities is within the threshold, so several amenities of
+    the same category never split that category's weight.
 
     For each origin i:
-        Score_i = sum_k (Weight_k * I(distance_i,k <= max_threshold)) * 100
-        where I is the indicator function (1.0 if reachable, else 0.0).
+        Score_i = sum_k (Weight_k * I(min_{j in k} distance_i,j <= max_threshold)) * 100
+        where I is the indicator function (1.0 if reachable, else 0.0) and the minimum
+        runs over the amenities j of category k (the nearest one decides).
 
     Args:
         amenity_distances: NumPy array of shape (M, N) containing distances (in meters)
-            from M origins to N nearest amenities.
+            from M origins to N amenities. A category may have one column (its nearest
+            amenity) or several (all its amenities); the result is the same.
+            Non-finite distances count as unreachable.
         amenity_categories: List of strings of length N matching the category label
             of each amenity.
         category_weights: Dictionary mapping category labels to importance weights
@@ -552,32 +557,25 @@ def calculate_15m_city_score(
     if n == 0:
         return np.zeros(m, dtype=np.float64)
 
-    # Group categories and compute weights per column
-    col_weights = np.zeros(n, dtype=np.float64)
-
-    # Normalize category weights dictionary
-    unique_cats = set(amenity_categories)
+    # Normalize category weights dictionary (categories in first-appearance order)
+    unique_cats = list(dict.fromkeys(amenity_categories))
     sum_w = sum(category_weights.get(cat, 0.0) for cat in unique_cats)
     if sum_w <= 0.0:
         norm_weights = {cat: 1.0 / len(unique_cats) for cat in unique_cats}
     else:
         norm_weights = {cat: category_weights.get(cat, 0.0) / sum_w for cat in unique_cats}
 
-    # Count amenities per category to split weights equally within category members
-    cat_counts: dict[str, int] = {}
-    for cat in amenity_categories:
-        cat_counts[cat] = cat_counts.get(cat, 0) + 1
+    # Non-finite distances (NaN, inf) can never be within reach
+    finite_dists = np.where(np.isfinite(dists), dists, np.inf)
 
-    for idx, cat in enumerate(amenity_categories):
-        col_weights[idx] = norm_weights.get(cat, 0.0) / cat_counts[cat]
+    # Indicator per category: the nearest amenity of the category decides
+    scores = np.zeros(m, dtype=np.float64)
+    for cat in unique_cats:
+        cols = [idx for idx, label in enumerate(amenity_categories) if label == cat]
+        nearest = finite_dists[:, cols].min(axis=1)
+        scores += norm_weights[cat] * (nearest <= max_threshold)
 
-    # Indicator matrix (M, N) indicating if amenity is within threshold
-    within_threshold = (dists <= max_threshold) & np.isfinite(dists)
-
-    # Compute weighted score (M,)
-    scores = np.sum(within_threshold * col_weights[None, :], axis=1) * 100.0
-
-    return np.clip(scores, 0.0, 100.0)
+    return np.clip(scores * 100.0, 0.0, 100.0)
 
 
 def transit_frequency_accessibility(

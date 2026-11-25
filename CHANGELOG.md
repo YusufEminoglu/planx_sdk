@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Releases are signed with PEP 740 attestations from the GitLab pipeline (Trusted Publishing identity), so PyPI shows verified provenance for every file.
 
+### Fixed
+- `planx.spatial.calculate_15m_city_score` counts a category as reached when its nearest
+  amenity is within `max_threshold`, as the docstring always said. It used to split the category
+  weight among all amenities of the category, so an origin that reached one of its three
+  groceries got a third of the grocery weight instead of all of it. Scores are unchanged when
+  every category has a single column, for example the nearest amenity per category.
+
 ## [2.30.1] - 2026-11-20
 ### Changed
 - Source, issues and changelog links now point to GitLab; CI moved to GitLab CI.

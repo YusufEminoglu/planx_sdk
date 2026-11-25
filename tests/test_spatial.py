@@ -200,6 +200,25 @@ def test_calculate_15m_city_score():
     np.testing.assert_allclose(empty_scores, [0.0, 0.0, 0.0])
 
 
+def test_calculate_15m_city_score_counts_a_category_once():
+    # One origin reaches 1 of its 3 groceries (and no park): a category is reached when
+    # at least one of its amenities is within the threshold, so the origin earns the full
+    # grocery weight (2/3), not a third of it (2/9).
+    dists = np.array([[500.0, 1600.0, 2500.0, 1900.0]])
+    cats = ["grocery", "grocery", "grocery", "park"]
+    weights = {"grocery": 2.0, "park": 1.0}
+    scores = calculate_15m_city_score(dists, cats, weights)
+    np.testing.assert_allclose(scores, [200.0 / 3.0])
+
+    # Passing only the nearest amenity per category gives the same score.
+    nearest = calculate_15m_city_score(np.array([[500.0, 1900.0]]), ["grocery", "park"], weights)
+    np.testing.assert_allclose(nearest, scores)
+
+    # Non-finite distances never count as reached.
+    gaps = np.array([[np.nan, np.inf, 900.0, 300.0], [np.nan, np.inf, -np.inf, np.nan]])
+    np.testing.assert_allclose(calculate_15m_city_score(gaps, cats, weights), [100.0, 0.0])
+
+
 def test_network_criticality(sample_graph):
     indptr, adj, weights, n, _ = sample_graph
 
