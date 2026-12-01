@@ -26,7 +26,7 @@ from planx import (
     urban_physics,
 )
 
-__version__ = "2.30.1"
+__version__ = "2.30.2"
 __author__ = "Yusuf Eminoğlu"
 
 __all__ = [
