@@ -157,7 +157,7 @@ same metadata.
   title     = {{PlanX SDK: Headless Spatial Analytics, Spatial Statistics, and Urban Resilience Engine}},
   year      = {2026},
   publisher = {Zenodo},
-  version   = {2.31.0},
+  version   = {2.31.1},
   doi       = {10.5281/zenodo.20753169},
   url       = {https://gitlab.com/geophilo1/planx_sdk}
 }

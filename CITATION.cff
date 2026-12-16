@@ -6,7 +6,7 @@ authors:
     email: "geospacephilo@gmail.com"
     orcid: "https://orcid.org/0009-0005-6000-2934"
 title: "planx-sdk"
-version: "2.31.0"
+version: "2.31.1"
 doi: "10.5281/zenodo.20753169"
 date-released: "2026-12-16"
 license: "MIT"

@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
-"""Space syntax: the directed segment-end engine (the default since 2.31.0).
+"""Space syntax: the directed segment-end engine (the default since 2.31.1).
 
 ``syntax.segment_angular_analysis(..., engine="directed")`` (added in 2.30.0,
-default since 2.31.0) routes over directed segment-end states and normalises
+default since 2.31.1) routes over directed segment-end states and normalises
 NAIN after Hillier, Yang & Turner (2012). The deprecated ``engine="legacy"``
 must keep returning the 2.29.0 numbers, which are pinned here, and warns.
 """

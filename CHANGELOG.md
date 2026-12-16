@@ -7,7 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [2.31.0] - 2026-12-16
+## [2.31.1] - 2026-12-16
+
+Same content as 2.31.0, which was tagged but never published: the CI test run (`pytest -W error`) failed on the intentional legacy-engine check in `tests/test_engine.py`, now marked to ignore the new `FutureWarning`.
+
+## [2.31.0] - 2026-12-16 (not published)
 ### Changed
 - **Behavior change: `syntax.segment_angular_analysis` now defaults to `engine="directed"`.**
   Until 2.30.x the default was `engine="legacy"`, which routes over the undirected dual graph

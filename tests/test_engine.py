@@ -4,7 +4,11 @@
 import os
 import runpy
 
+import pytest
 
+
+# run_engine_tests.py checks the legacy engine on purpose (engine="legacy" warns since 2.31.1)
+@pytest.mark.filterwarnings("ignore::FutureWarning")
 def test_engine_correctness():
     """Runs the engine unit checks inside the main process using runpy to capture coverage."""
     script_path = os.path.join(os.path.dirname(__file__), "run_engine_tests.py")
