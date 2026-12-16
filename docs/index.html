@@ -594,7 +594,7 @@ pre.output { border-left: 3px solid var(--accent-emerald); color: #cbd5e1; }
   <a href="#" class="brand-wrap">
     <div class="brand-badge">P</div>
     <span class="brand-text">PlanX SDK</span>
-    <span class="ver-tag">v2.30.1</span>
+    <span class="ver-tag">v2.31.0</span>
   </a>
   <div class="top-actions">
     <a href="https://pypi.org/project/planx-sdk/" target="_blank" class="top-btn"><i data-lucide="package" style="width:14px;height:14px;"></i> PyPI</a>
@@ -837,7 +837,7 @@ pre.output { border-left: 3px solid var(--accent-emerald); color: #cbd5e1; }
   <h1>PlanX SDK</h1>
   <p class="subtitle">Headless Spatial Analytics, Spatial Statistics, and Urban Climate Resilience Engine</p>
   <p class="version">PyPI &amp; GitLab Documentation &middot; 18 SDK Modules &middot; 69 Plugin Algorithms &middot; 19 Tool Groups</p>
-  <p class="date">Version 2.30.1 &middot; Pure Python, NumPy &amp; SciPy</p>
+  <p class="date">Version 2.31.0 &middot; Pure Python, NumPy &amp; SciPy</p>
   <p style="margin-top:1.5em;font-size:0.9em;color:var(--muted)">
     Author: <strong>Yusuf Eminoğlu</strong> &middot;
     <a href="https://gitlab.com/geophilo1/planx_sdk" target="_blank">gitlab.com/geophilo1/planx_sdk</a> &middot;
@@ -1286,12 +1286,13 @@ SHDI: 1.061</code></pre>
 <p>The hazard engines carry published coefficients (ASB2014 ground motion, Hazus 6.1 fragility,
 casualty and shelter tables) and are screening tools: the Hazus design levels are mapped onto
 Turkish regulation years without local calibration.</p>
-<p><code>segment_angular_analysis</code> keeps its 2.29.0 results by default.
-<code>engine="directed"</code> routes over directed segment ends, as depthmapX does, and
+<p><code>segment_angular_analysis</code> defaults to <code>engine="directed"</code> since
+2.31.0. It routes over directed segment ends, as depthmapX does, and
 normalises integration after Hillier, Yang &amp; Turner (2012):</p>
 $$\text{NAIN} = \frac{NC^{1.2}}{TD + 2} \tag{S7}$$
-<p>where $NC$ is the node count (origin included) and $TD$ the angular total depth. The legacy
-engine keeps $(NC + 2)^{1.2} / (TD + 2)$. In the example, segment C leaves the junction
+<p>where $NC$ is the node count (origin included) and $TD$ the angular total depth. The deprecated
+<code>engine="legacy"</code> (results of releases up to 2.30.x, removal planned for 3.0)
+uses $(NC + 2)^{1.2} / (TD + 2)$ and emits a <code>FutureWarning</code>. In the example, segment C leaves the junction
 $10^\circ$ off B: the legacy engine lets a route reach C by passing through B, the directed
 engine forbids it.</p>
 <pre><code class="language-python">import numpy as np
@@ -1305,8 +1306,8 @@ streets = [
     np.array([[0.0, 0.0], [np.cos(c), np.sin(c)]]),  # C
 ]
 g = graphs.build_segment_graph(streets)
-old = syntax.segment_angular_analysis(g)                     # default: engine="legacy"
-new = syntax.segment_angular_analysis(g, engine="directed")
+old = syntax.segment_angular_analysis(g, engine="legacy")    # deprecated, warns
+new = syntax.segment_angular_analysis(g)                     # default: engine="directed"
 print(old["td"].round(3), old["choice"])
 print(new["td"].round(3), new["choice"])
 print(old["nain"].round(3), new["nain"].round(3))</code></pre>
@@ -2210,7 +2211,7 @@ paths, and therefore systematically higher choice counts and systematically
 lower integration values, even if the structural pattern is identical. NACH
 and NAIN normalise away size by dividing choice and integration respectively
 by terms derived from the total depth. The constants (exponent 1.2 for NAIN,
-+1/+3 shift for NACH, +2/+2 for NAIN denominator) were calibrated by Hillier,
++1/+3 shift for NACH, +2 in the NAIN denominator) were calibrated by Hillier,
 Yang &amp; Turner (2012) to maximise the correlation with observed pedestrian
 and vehicular movement rates across <strong>50 cities worldwide</strong>. This
 made NACH and NAIN the first space-syntax measures that could be compared
@@ -2317,10 +2318,11 @@ the graph is undirected, each unordered pair $(u,v)$ is counted twice; the
 engine divides by 2 to obtain pair-based choice.</p>
 
 <p><strong>NAIN — Normalised Angular INtegration (to-movement potential):</strong></p>
-$$NAIN(s) = \frac{(NC(s) + 2)^{1.2}}{TD(s) + 2} \tag{2}$$
+$$NAIN(s) = \frac{NC(s)^{1.2}}{TD(s) + 2} \tag{2}$$
 
-<p>The constants +2 in numerator and denominator prevent division by zero for
-isolated segments. The exponent 1.2 was calibrated by Hillier, Yang &amp;
+<p>NC counts the origin segment. Releases up to 2.30.x used
+$(NC + 2)^{1.2}$ in the numerator (<code>engine="legacy"</code>, deprecated). The +2 in the
+denominator prevents division by zero for isolated segments. The exponent 1.2 was calibrated by Hillier, Yang &amp;
 Turner (2012) to maximise correlation with observed movement rates across 50
 cities. <strong>High NAIN = easy to arrive at</strong> — the segment is a
 destination magnet.</p>

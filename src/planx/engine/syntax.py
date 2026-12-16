@@ -6,12 +6,8 @@ Turner (2001, 2007) on the dual graph built by
 :func:`engine.graphs.build_segment_graph`. Pick one with
 ``segment_angular_analysis(..., engine=...)``:
 
-``engine="legacy"`` (default; the results of every release up to 2.29.0)
-    Undirected segment-to-segment routing, one Brandes (2001) sweep per radius,
-    and ``NAIN = (NC + 2) ** 1.2 / (TD + 2)``.
-
-``engine="directed"`` (opt-in, ported from the PlanX QGIS plugin 4.23.0;
-also :func:`directed_segment_angular_analysis`)
+``engine="directed"`` (default since 2.31.0; ported from the PlanX QGIS plugin
+4.23.0; also :func:`directed_segment_angular_analysis`)
     Routing over the **directed segment-end** states of the graph, as depthmapX
     does (Turner 2007; Varoudis 2012): a route that enters a segment by one end
     can leave it only by the other. It can therefore never U-turn out of a
@@ -20,6 +16,12 @@ also :func:`directed_segment_angular_analysis`)
     and hands choice to segments that a real route does not traverse.
     Normalisation follows Hillier, Yang & Turner (2012) exactly:
     ``NAIN = NC ** 1.2 / (TD + 2)`` with NC counting the origin segment.
+
+``engine="legacy"`` (deprecated; opt-in; planned for removal in 3.0)
+    Undirected segment-to-segment routing, one Brandes (2001) sweep per radius,
+    and ``NAIN = (NC + 2) ** 1.2 / (TD + 2)``, which is not the Hillier, Yang &
+    Turner (2012) definition. It reproduces the results of every release up to
+    2.30.x bit for bit and emits a :class:`FutureWarning`.
 
 Both engines report, per segment:
 
@@ -53,6 +55,7 @@ References
 from __future__ import annotations
 
 import heapq
+import warnings
 from typing import TYPE_CHECKING, Any, Callable
 
 import numpy as np
@@ -89,7 +92,7 @@ def radius_label(radius: float | None) -> str:
     return RADIUS_GLOBAL if radius is None else f"{radius:g}"
 
 
-ENGINES = ("legacy", "directed")
+ENGINES = ("directed", "legacy")
 
 
 def segment_angular_analysis(
@@ -98,24 +101,35 @@ def segment_angular_analysis(
     cancel: Callable[[], bool] | None = None,
     progress: Callable[[float], None] | None = None,
     *,
-    engine: str = "legacy",
+    engine: str = "directed",
 ) -> dict[str, Any]:
     """Run one radius. Returns dict of per-segment arrays:
     ``nc`` (node count, origin included), ``td`` (angular total depth),
     ``md`` (mean depth), ``nain``, ``choice`` (pair-based), ``nach``.
 
-    ``engine="legacy"`` (default) keeps the undirected routing and the
-    ``NAIN = (NC + 2) ** 1.2 / (TD + 2)`` normalisation of earlier releases,
-    bit for bit. ``engine="directed"`` delegates to
+    ``engine="directed"`` (default since 2.31.0) delegates to
     :func:`directed_segment_angular_analysis` (directed segment-end routing,
-    ``NAIN = NC ** 1.2 / (TD + 2)`` after Hillier, Yang & Turner 2012), whose
-    result also carries a ``cancelled`` flag. See the module docstring for
-    what changes numerically and the references.
+    ``NAIN = NC ** 1.2 / (TD + 2)`` after Hillier, Yang & Turner 2012, as in
+    depthmapX), whose result also carries a ``cancelled`` flag.
+
+    ``engine="legacy"`` is **deprecated** (removal planned for 3.0). It keeps
+    the undirected routing and the ``NAIN = (NC + 2) ** 1.2 / (TD + 2)``
+    normalisation of releases up to 2.30.x, bit for bit, and emits a
+    :class:`FutureWarning`. Pass it explicitly to reproduce old results.
+    See the module docstring for what changes numerically and the references.
     """
     if engine == "directed":
         return directed_segment_angular_analysis(seg_graph, radius, cancel, progress)
     if engine != "legacy":
         raise ValueError(f"engine must be one of {ENGINES}, got {engine!r}")
+    warnings.warn(
+        'segment_angular_analysis(engine="legacy") is deprecated and will be removed in '
+        "planx-sdk 3.0. It reproduces the results of releases up to 2.30.x, whose "
+        "NAIN = (NC + 2) ** 1.2 / (TD + 2) differs from the Hillier, Yang & Turner (2012) "
+        'definition NC ** 1.2 / (TD + 2). Use engine="directed" (the default since 2.31.0).',
+        FutureWarning,
+        stacklevel=2,
+    )
     g = seg_graph
     node_bc, _, depth = centrality.brandes_betweenness(
         g.indptr,
@@ -143,7 +157,7 @@ def segment_angular_analysis(
 
 
 # --------------------------------------------------------------------------- #
-# Directed segment-end engine (opt-in; PlanX QGIS plugin 4.23.0)
+# Directed segment-end engine (default since 2.31.0; PlanX QGIS plugin 4.23.0)
 # --------------------------------------------------------------------------- #
 _EPS = 1e-9
 # Angular costs at or below this are straight-on (zero) moves when ordering
@@ -169,9 +183,10 @@ def directed_segment_angular_analysis(
     cancel: Callable[[], bool] | None = None,
     progress: Callable[[float], None] | None = None,
 ) -> dict[str, Any]:
-    """Segment angular analysis over directed segment-end states (opt-in engine).
+    """Segment angular analysis over directed segment-end states (the default engine).
 
-    Same measures as :func:`segment_angular_analysis` (``engine="legacy"``),
+    Same measures as the deprecated ``engine="legacy"`` of
+    :func:`segment_angular_analysis`,
     computed the way depthmapX does (Turner 2007; Hillier, Yang & Turner 2012):
 
     * **Directed segment-end routing.** Each segment ``s`` has two states (one

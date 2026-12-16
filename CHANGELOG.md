@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.31.0] - 2026-12-16
+### Changed
+- **Behavior change: `syntax.segment_angular_analysis` now defaults to `engine="directed"`.**
+  Until 2.30.x the default was `engine="legacy"`, which routes over the undirected dual graph
+  and normalises integration as `NAIN = (NC + 2) ** 1.2 / (TD + 2)`. The definition of
+  Hillier, Yang & Turner (2012, JOSS 3(2): 155-193), used by depthmapX, is
+  `NAIN = NC ** 1.2 / (TD + 2)`; the directed engine implements it (with directed
+  segment-end routing and exact tie sharing). NAIN, TD, NC and choice values of calls
+  that did not pass `engine=` therefore change. NACH keeps its formula.
+- To reproduce results of releases up to 2.30.x, pass `engine="legacy"` explicitly. Doing
+  so now emits a `FutureWarning`; the legacy engine is deprecated and will be removed
+  in 3.0.
+- The directed result carries an extra `cancelled` key (a bool) that the legacy result
+  does not have.
+- The manual and README state the Hillier, Yang & Turner NAIN formula and the new default.
+
+### Added
+- Tests: the default engine equals `engine="directed"`, `engine="legacy"` warns, and
+  directed NAIN on a T-junction fixture equals `NC ** 1.2 / (TD + 2)` (hand values
+  `[1.7593, 1.7593, 1.0556, 1.7593]`).
+
 ## [2.30.2] - 2026-12-02
 ### Changed
 - Releases are signed with PEP 740 attestations from the GitLab pipeline (Trusted Publishing identity), so PyPI shows verified provenance for every file.

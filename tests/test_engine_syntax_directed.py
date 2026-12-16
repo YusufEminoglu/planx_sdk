@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
-"""Space syntax: the opt-in directed segment-end engine and the unchanged default.
+"""Space syntax: the directed segment-end engine (the default since 2.31.0).
 
-``syntax.segment_angular_analysis(..., engine="directed")`` (added in 2.30.0)
-routes over directed segment-end states and normalises NAIN after Hillier,
-Yang & Turner (2012). The default ``engine="legacy"`` must keep returning the
-2.29.0 numbers, which are pinned here.
+``syntax.segment_angular_analysis(..., engine="directed")`` (added in 2.30.0,
+default since 2.31.0) routes over directed segment-end states and normalises
+NAIN after Hillier, Yang & Turner (2012). The deprecated ``engine="legacy"``
+must keep returning the 2.29.0 numbers, which are pinned here, and warns.
 """
 
 from __future__ import annotations
@@ -17,6 +17,9 @@ import pytest
 from planx.engine import graphs, syntax
 
 KEYS = ("nc", "td", "md", "nain", "choice", "nach")
+
+# The pinned legacy numbers are exercised on purpose; the warning has its own test.
+pytestmark = pytest.mark.filterwarnings("ignore:.*legacy.*:FutureWarning")
 
 
 def _seg(*pts: tuple[float, float]) -> np.ndarray:
@@ -66,12 +69,22 @@ def fork() -> list[np.ndarray]:
     ]
 
 
+def t_junction() -> list[np.ndarray]:
+    """West, east, north stem and a segment continuing east: NC = 4, TD = [1, 1, 3, 1]."""
+    return [
+        _seg((-1, 0), (0, 0)),
+        _seg((0, 0), (1, 0)),
+        _seg((0, 0), (0, 1)),
+        _seg((1, 0), (2, 0)),
+    ]
+
+
 def _run(segs: list[np.ndarray], **kw: object) -> dict:
     return syntax.segment_angular_analysis(graphs.build_segment_graph(segs), **kw)
 
 
 # --------------------------------------------------------------------------- #
-# Default path: the 2.29.0 numbers, bit for bit
+# Legacy engine: the 2.29.0 numbers, bit for bit (deprecated, explicit opt-in)
 # --------------------------------------------------------------------------- #
 
 LEGACY_GLOBAL = {
@@ -93,22 +106,19 @@ GRAPHS = {"line": line, "cross": cross, "ring": ring, "grid": grid, "fork": fork
 
 
 @pytest.mark.parametrize("name", sorted(LEGACY_GLOBAL))
-def test_default_engine_results_unchanged(name: str) -> None:
+def test_legacy_engine_results_unchanged(name: str) -> None:
     g = graphs.build_segment_graph(GRAPHS[name]())
-    default = syntax.segment_angular_analysis(g)
     legacy = syntax.segment_angular_analysis(g, engine="legacy")
-    assert set(default) == set(KEYS)  # no new keys on the default path
-    for key in KEYS:
-        assert np.array_equal(default[key], legacy[key])
+    assert set(legacy) == set(KEYS)  # no `cancelled` key on the legacy path
     for key, expected in LEGACY_GLOBAL[name].items():
-        assert np.allclose(default[key], expected, rtol=0, atol=1e-12), key
+        assert np.allclose(legacy[key], expected, rtol=0, atol=1e-12), key
 
 
-def test_default_engine_radius_unchanged() -> None:
-    res = _run(line(), radius=1.5)
+def test_legacy_engine_radius_unchanged() -> None:
+    res = _run(line(), radius=1.5, engine="legacy")
     assert res["nc"].tolist() == [2.0, 3.0, 2.0]
     assert np.allclose(res["nain"], [4**1.2 / 2, 5**1.2 / 2, 4**1.2 / 2])
-    res = _run(fork(), radius=1.5)
+    res = _run(fork(), radius=1.5, engine="legacy")
     # The metric radius cuts the back-tracking detour A -> B -> C (length 2).
     assert np.allclose(res["td"], [17 / 9, 1 / 9, 2.0])
 
@@ -119,6 +129,46 @@ def test_undirected_view_of_segment_graph_unchanged() -> None:
     assert g.adj_seg.tolist() == [1, 2, 3, 0, 2, 3, 0, 1, 3, 0, 1, 2]
     assert np.allclose(g.adj_ang, [0, 1, 1, 0, 1, 1, 1, 1, 0, 1, 1, 0])
     assert g.connectivity.tolist() == [3, 3, 3, 3]
+
+
+@pytest.mark.parametrize("name", sorted(LEGACY_GLOBAL))
+def test_default_engine_is_directed(name: str) -> None:
+    g = graphs.build_segment_graph(GRAPHS[name]())
+    default = syntax.segment_angular_analysis(g)
+    directed = syntax.segment_angular_analysis(g, engine="directed")
+    assert set(default) == set(directed) == set(KEYS) | {"cancelled"}
+    for key in KEYS:
+        assert np.array_equal(default[key], directed[key])
+    assert syntax.ENGINES[0] == "directed"
+
+
+def test_default_engine_does_not_warn() -> None:
+    import warnings
+
+    g = graphs.build_segment_graph(line())
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        syntax.segment_angular_analysis(g)
+        syntax.segment_angular_analysis(g, engine="directed")
+
+
+def test_legacy_engine_warns() -> None:
+    g = graphs.build_segment_graph(line())
+    with pytest.warns(FutureWarning, match=r"2\.30\.x.*3\.0|3\.0.*2\.30\.x"):
+        syntax.segment_angular_analysis(g, engine="legacy")
+
+
+def test_directed_nain_matches_hillier_yang_turner_on_t_junction() -> None:
+    res = _run(t_junction())
+    assert res["nc"].tolist() == [4.0, 4.0, 4.0, 4.0]
+    assert np.allclose(res["td"], [1.0, 1.0, 3.0, 1.0])
+    expected = res["nc"] ** 1.2 / (res["td"] + 2.0)
+    assert np.allclose(res["nain"], expected, rtol=0, atol=1e-12)
+    assert np.allclose(res["nain"], [1.7593, 1.7593, 1.0556, 1.7593], atol=5e-5)
+    # The legacy (NC + 2) numerator gives a different, larger value.
+    legacy = _run(t_junction(), engine="legacy")
+    assert np.allclose(legacy["nain"], (legacy["nc"] + 2.0) ** 1.2 / (legacy["td"] + 2.0))
+    assert not np.allclose(legacy["nain"], res["nain"])
 
 
 def test_unknown_engine_rejected() -> None:

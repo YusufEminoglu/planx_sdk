@@ -147,7 +147,7 @@ coll = [
 ]
 sg = graphs.build_segment_graph(coll)
 check("collinear: connectivity [1,2,1]", sorted(sg.connectivity.tolist()) == [1, 1, 2])
-res = syntax.segment_angular_analysis(sg)
+res = syntax.segment_angular_analysis(sg, engine="legacy")
 mid = int(np.argmax(sg.connectivity))
 check("collinear: NC == 3 everywhere", np.allclose(res["nc"], 3.0))
 check("collinear: TD == 0 (no turns)", np.allclose(res["td"], 0.0))
@@ -161,7 +161,7 @@ check("collinear: NAIN == 5^1.2 / 2", np.allclose(res["nain"], (5.0**1.2) / 2.0)
 # Right angle: two segments meeting at 90 degrees -> angular cost 1.
 corner = [np.array([[0.0, 0.0], [1.0, 0.0]]), np.array([[1.0, 0.0], [1.0, 1.0]])]
 sgc = graphs.build_segment_graph(corner)
-resc = syntax.segment_angular_analysis(sgc)
+resc = syntax.segment_angular_analysis(sgc, engine="legacy")
 check("right angle: TD == 1 for both segments", np.allclose(resc["td"], 1.0))
 
 # Straight continuation through a junction costs 0 even with a third arm.
@@ -171,13 +171,13 @@ tee = [
     np.array([[1.0, 0.0], [1.0, 1.0]]),
 ]
 sgt = graphs.build_segment_graph(tee)
-rest = syntax.segment_angular_analysis(sgt)
+rest = syntax.segment_angular_analysis(sgt, engine="legacy")
 # segment 0: depth to 1 = 0 (straight), to 2 = 1 (turn) -> TD = 1
 check("tee: TD(west arm) == 1", close(rest["td"][0], 1.0))
 check("tee: TD(north arm) == 2 (two turns)", close(rest["td"][2], 2.0))
 
 # Metric radius pruning: with radius 1 the collinear ends see only the middle.
-res_r = syntax.segment_angular_analysis(sg, radius=1.0)
+res_r = syntax.segment_angular_analysis(sg, radius=1.0, engine="legacy")
 check("collinear radius=1: NC(end) == 2", close(res_r["nc"][0], 2.0))
 check("collinear radius=1: NC(mid) == 3", close(res_r["nc"][mid], 3.0))
 
@@ -189,7 +189,7 @@ check(
     close(sgb.seg_curve[0], 1.0) and close(sgb.seg_curve[1], 0.0),
 )
 # Edge cost = junction turn (0, straight) + half curvatures = 0.5
-resb = syntax.segment_angular_analysis(sgb)
+resb = syntax.segment_angular_analysis(sgb, engine="legacy")
 check("bent polyline: TD includes half-curvature convention", np.allclose(resb["td"], 0.5))
 
 # parse_radii

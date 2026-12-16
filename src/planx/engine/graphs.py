@@ -183,10 +183,10 @@ class SegmentGraph:
       (midpoint-to-midpoint distance), used for radius pruning.
 
     ``indptr/adj_seg/adj_ang/adj_metric`` are the undirected view (segment to
-    segment). The default ``engine="legacy"`` space syntax analysis runs on it.
+    segment). The deprecated ``engine="legacy"`` space syntax analysis runs on it.
 
     ``dir_indptr/dir_adj/dir_ang/dir_metric`` are the **directed segment-end**
-    view used by ``engine="directed"`` (as depthmapX does): every segment ``s``
+    view used by the default ``engine="directed"`` (as depthmapX does): every segment ``s``
     has two states, ``2*s + e`` meaning "travelling along ``s`` towards its end
     ``e``" (``e = 0`` the first vertex, ``1`` the last). From state ``2*s + e``
     the only moves are into the segments that meet ``s`` at its end ``e``;

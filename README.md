@@ -85,7 +85,8 @@ congestion, the 15-minute city score and the legacy and directed space syntax en
   `gravity_accessibility`, `huff_gravity_model`, `calculate_15m_city_score`, `many_to_many`,
   `brandes_betweenness`, `spatial_equity_gini`.
 - **Space syntax** (`planx.engine`): `graphs.build_segment_graph`,
-  `syntax.segment_angular_analysis` with `engine="legacy"` (default) or `engine="directed"`,
+  `syntax.segment_angular_analysis` (default `engine="directed"`, NAIN = NC^1.2 / (TD + 2) after
+  Hillier, Yang & Turner 2012; `engine="legacy"` is deprecated),
   `syntax.intelligibility_synergy`; integration (NAIN), choice (NACH) and intelligibility.
 - **Spatial statistics** (`planx.geostats`): `calculate_getis_ord`, `calculate_global_moran`,
   `calculate_local_moran`, `calculate_gwr`, `fit_spatial_lag_model`, `create_knn_weights`,
@@ -156,7 +157,7 @@ same metadata.
   title     = {{PlanX SDK: Headless Spatial Analytics, Spatial Statistics, and Urban Resilience Engine}},
   year      = {2026},
   publisher = {Zenodo},
-  version   = {2.30.1},
+  version   = {2.31.0},
   doi       = {10.5281/zenodo.20753169},
   url       = {https://gitlab.com/geophilo1/planx_sdk}
 }
